@@ -1,4 +1,4 @@
-import pygame, math
+import pygame, math, asyncio
 
 pygame.init()
 pygame.font.init()
@@ -40,7 +40,7 @@ white = (255,255,255)
 green = (0,255,0)
  
 #start
-font = pygame.font.SysFont("couriernew", 20, bold = False, italic = False)
+font = pygame.font.Font(None, 24)
 screen = pygame.display.set_mode((screen_x, screen_y))
 history = []
 running = True
@@ -197,7 +197,8 @@ def is_walls(x,y):
             return False
     return True
 
-dragging = False
+dragging = False 
+drag_start = pygame.Vector2 (0, 0)
 roll = 0
 ball_vel = pygame.Vector2(0, 0)
 
@@ -221,8 +222,8 @@ w, h = intro_frames[0].get_size ()
 s = min(350 / w, 300 / h)
 intro_frames = [pygame.transform.smoothscale(f, (int(w * s), int(h * s))) for f in intro_frames]
 
-title_font = pygame.font.SysFont("arial", 40, bold=True)
-small_font = pygame.font.SysFont("arial", 22)
+title_font = pygame.font.Font(None, 52)
+small_font = pygame.font.Font(None, 28)
 state = "intro"
 
 
@@ -230,82 +231,84 @@ state = "intro"
 
 draw_level()
 level_start()
+async def main():
+    global running, dragging, drag_start, ball_vel, history, player_x, player_y, roll, level, timer_seconds, state
+    while running == True:
+        await asyncio.sleep(0)
+        dt = clock.tick(60) / 1000   
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif state == "intro":
+                if event.type == pygame.KEYDOWN or event.type == pygame.MOUSEBUTTONDOWN:
+                    state = "play"
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                dragging =True
+                drag_start = pygame.Vector2(event.pos)
 
-while running == True:
-    dt = clock.tick(60) / 1000   
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
-        elif state == "intro":
-            if event.type == pygame.KEYDOWN or event.type == pygame.MOUSEBUTTONDOWN:
-                state = "play"
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            dragging =True
-            drag_start = pygame.Vector2(event.pos)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and dragging:
+                    dragging = False
+                    ball_vel = (drag_start - pygame.Vector2(event.pos)) * 5
+                    if ball_vel.length() > top_speed:
+                        ball_vel.scale_to_length(top_speed)
+        if dragging: 
+            now = pygame.time.get_ticks() / 1000
+            mouse_pos = pygame.Vector2(pygame.mouse.get_pos())
+            history.append((now, mouse_pos))
+            history = [(t, p) for (t, p) in history if now - t <= 0.1]
+        if state == "intro":
+            screen.fill(black)
+            frame = intro_frames[(pygame.time.get_ticks() // 250) % len(intro_frames)]
+            screen.blit(frame, frame.get_rect(center=(screen_x / 2, screen_y / 2)))
 
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and dragging:
-                dragging = False
-                ball_vel = (drag_start - pygame.Vector2(event.pos)) * 5
-                if ball_vel.length() > top_speed:
-                    ball_vel.scale_to_length(top_speed)
-    if dragging: 
-        now = pygame.time.get_ticks() / 1000
-        mouse_pos = pygame.Vector2(pygame.mouse.get_pos())
-        history.append((now, mouse_pos))
-        history = [(t, p) for (t, p) in history if now - t <= 0.1]
-    if state == "intro":
-        screen.fill(black)
-        frame = intro_frames[(pygame.time.get_ticks() // 250) % len(intro_frames)]
-        screen.blit(frame, frame.get_rect(center=(screen_x / 2, screen_y / 2)))
+            title = title_font.render("Hurlin Hedgehogs", True, white)
+            screen.blit(title, title.get_rect(center=(screen_x / 2, 50)))
 
-        title = title_font.render("Hurlin Hedgehogs", True, white)
-        screen.blit(title, title.get_rect(center=(screen_x / 2, 50)))
+            hint = small_font.render("press to start", True, white)
+            screen.blit(hint, hint.get_rect(center=(screen_x / 2, screen_y - 40)))
 
-        hint = small_font.render("press to start", True, white)
-        screen.blit(hint, hint.get_rect(center=(screen_x / 2, screen_y - 40)))
+            pygame.display.flip()
+            continue
+        ball_vel.y += gravity * dt
+        new_x = player_x + ball_vel.x * dt
+        if ball_vel.x > 0: 
+            edge_x = new_x + player_radius
+        else:
+            edge_x =new_x - player_radius
+        if is_walls(edge_x,player_y):
+            ball_vel.x *= -0.8
+        else:
+            player_x = new_x
+        new_y = player_y + ball_vel.y * dt
+        if ball_vel.y > 0: 
+            edge_y = new_y + player_radius
+        else:
+            edge_y =new_y - player_radius
+        if is_walls(player_x, edge_y): 
+            if ball_vel.y > 0:
+                ball_vel.x *= 0.98 
+            ball_vel.y *= -0.8
+            if abs(ball_vel.y) < 30: 
+                ball_vel.y = 0 
+        else:
+            player_y = new_y 
+        roll += ball_vel.x * dt 
+        frame_num = int(roll // 16) % 4 
+    
 
-        pygame.display.flip()
-        continue
-    ball_vel.y += gravity * dt
-    new_x = player_x + ball_vel.x * dt
-    if ball_vel.x > 0: 
-         edge_x = new_x + player_radius
-    else:
-         edge_x =new_x - player_radius
-    if is_walls(edge_x,player_y):
-        ball_vel.x *= -0.8
-    else:
-        player_x = new_x
-    new_y = player_y + ball_vel.y * dt
-    if ball_vel.y > 0: 
-         edge_y = new_y + player_radius
-    else:
-         edge_y =new_y - player_radius
-    if is_walls(player_x, edge_y): 
-        if ball_vel.y > 0:
-            ball_vel.x *= 0.98 
-        ball_vel.y *= -0.8
-        if abs(ball_vel.y) < 30: 
-            ball_vel.y = 0 
-    else:
-        player_y = new_y 
-    roll += ball_vel.x * dt 
-    frame_num = int(roll // 16) % 4 
-   
-
-    if level != 6:
-        timer_seconds += clock.get_time() / 1000
-    draw_level()
-    if math.hypot(player_x-end_x,player_y-end_y) <= end_radius + player_radius:
-        level += 1
+        if level != 6:
+            timer_seconds += clock.get_time() / 1000
         draw_level()
-        level_start()
-    screen.blit(frames[frame_num], (player_x - player_radius, player_y - player_radius))
-    pygame.display.flip()
+        if math.hypot(player_x-end_x,player_y-end_y) <= end_radius + player_radius:
+            level += 1
+            draw_level()
+            level_start()
+        screen.blit(frames[frame_num], (player_x - player_radius, player_y - player_radius))
+        pygame.display.flip()
 
     
 
-pygame.quit()
+asyncio.run(main())
 
 
 
