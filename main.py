@@ -56,22 +56,21 @@ running = True
 
 grid_layout = {
     #1,2,3,4,5,6,7,8,9,10
-   1:[ 
+    1:[ 
     [4,1,1,1,1,1,1,1,1,1], #1
     [1,1,1,1,1,1,1,1,1,1], #2
     [1,9,1,1,1,1,1,1,1,1], #3
     [1,1,1,1,1,1,1,1,1,1], #4
-    [1,2,0,0,0,0,0,0,3,1], #5
+    [1,2,0,0,5,0,0,0,3,1], #5
     [1,1,1,1,1,1,1,1,1,1], #6
     [1,1,1,1,1,1,1,1,1,1], #7
     [1,1,1,1,1,1,1,1,1,1], #8
     [1,1,1,1,1,1,1,1,1,1], #9
     [1,1,1,1,1,1,1,1,1,1], #10
     ],
-    #1,2,3,4,5,6,7,8,9,10
     2:[ 
     [4,1,1,1,1,1,1,1,1,1], #1
-    [1,0,0,0,0,0,0,0,0,1], #2
+    [1,0,0,0,5,0,0,0,0,1], #2
     [1,0,0,0,0,0,0,0,0,1], #3
     [1,0,1,1,1,1,1,0,0,1], #4
     [1,0,1,1,1,1,1,0,2,1], #5
@@ -84,7 +83,7 @@ grid_layout = {
     3:[ 
     [4,1,1,1,1,1,1,1,1,1], #1
     [1,1,1,9,1,1,1,1,1,1], #2
-    [1,1,0,0,0,1,1,1,1,1], #3
+    [1,1,0,0,5,1,1,1,1,1], #3
     [1,1,0,0,0,0,1,1,1,1], #4
     [1,1,0,1,1,0,0,1,1,1], #5
     [1,1,0,1,1,1,0,0,1,1], #6
@@ -98,7 +97,7 @@ grid_layout = {
     [1,1,1,1,0,0,0,1,3,1], #2
     [1,1,1,0,0,1,0,1,0,1], #3
     [1,1,0,0,1,1,0,1,0,1], #4
-    [1,0,0,1,0,0,0,1,0,1], #5
+    [1,0,0,1,0,5,0,1,0,1], #5
     [1,0,1,1,0,1,1,1,0,1], #6
     [1,0,0,1,0,0,0,0,0,1], #7
     [1,1,0,0,9,1,1,1,1,1], #8
@@ -109,7 +108,7 @@ grid_layout = {
     [4,1,1,1,1,3,1,1,1,1], #1
     [1,1,1,1,1,0,1,1,2,1], #2
     [1,1,1,1,1,0,1,1,0,1], #3
-    [1,1,1,0,0,0,1,1,0,1], #4
+    [1,1,1,5,0,0,1,1,0,1], #4
     [1,1,0,0,1,1,1,1,0,1], #5
     [1,1,1,0,0,1,1,1,0,1], #6
     [1,1,1,1,0,0,1,1,0,1], #7
@@ -149,8 +148,8 @@ def draw_level():
 
     
     open_tile = pygame.Surface((tile_size,tile_size))
-    open_tile.fill(white)
-
+    open_tile.fill((245, 222, 179))
+    
     closed_tile = pygame.Surface((tile_size,tile_size))
     closed_tile.fill(black)
 
@@ -174,11 +173,17 @@ def draw_level():
                     elif tile == 3:
                         end_x = x + tile_size/2
                         end_y = y + tile_size/2
-                        pygame.draw.circle(screen,green,(x+ tile_size/2,y+ tile_size/2), end_radius)
+                        goal_color = green if apples_left() == 0 else (150, 150, 150)
+                        pygame.draw.circle(screen, goal_color, (x + tile_size/2, y + tile_size/2), end_radius)
+                    elif tile == 5:
+                        pygame.draw.circle(screen, (210, 30, 30), (x + tile_size/2, y + tile_size/2 + 3), 11)
+                        pygame.draw.line(screen, (90, 55, 20), (x + tile_size/2, y + tile_size/2 - 8), (x + tile_size/2 + 3, y + tile_size/2 - 14), 3)
     text_rendered = font.render(dialouge[level-1], True, white)
     screen.blit(text_rendered, (dialouge_x + tile_size/3,dialouge_y + tile_size/3))
     timer_rendered = font.render(str(round(timer_seconds, 2)), True, white)
     screen.blit(timer_rendered, (timer_x + tile_size/3,timer_y + tile_size/3))
+def apples_left():
+    return sum(row.count(5) for row in grid_layout[level])
 
 def level_start():
     global player_x, player_y
@@ -193,8 +198,8 @@ def is_walls(x,y):
         return True
     else:
         num = grid_layout[level][player_to_grid_y][player_to_grid_x]
-        if num == 0 or num == 2 or num == 3:#these are all open spaces
-            return False
+        if num == 0 or num == 2 or num == 3 or num == 5:#these are all open spaces
+            return False          
     return True
 
 dragging = False 
@@ -314,12 +319,16 @@ async def main():
             player_y = new_y 
         roll += ball_vel.x * dt 
         frame_num = int(roll // 16) % 4 
-    
+        col = int(player_x // tile_size)
+        row = int(player_y // tile_size)
+        if grid_layout[level][row][col] == 5:
+            grid_layout[level][row][col] = 0
+            snd_pop.play()
 
         if level != 6:
             timer_seconds += clock.get_time() / 1000
         draw_level()
-        if math.hypot(player_x-end_x,player_y-end_y) <= end_radius + player_radius:
+        if apples_left() == 0 and math.hypot(player_x-end_x,player_y-end_y) <= end_radius + player_radius:
             level += 1
             snd_win.play()
             draw_level()
