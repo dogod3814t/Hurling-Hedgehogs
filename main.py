@@ -227,6 +227,17 @@ small_font = pygame.font.Font(None, 28)
 state = "intro"
 
 
+snd_pop = pygame.mixer.Sound("Assets/pop.ogg")
+snd_launch = pygame.mixer.Sound("Assets/launch.ogg")
+snd_bounce = pygame.mixer.Sound("Assets/bounce.ogg")
+snd_win = pygame.mixer.Sound("Assets/win.ogg")
+snd_pop.set_volume(0.5)
+snd_launch.set_volume(0.6)
+snd_bounce.set_volume(0.5)
+snd_win.set_volume(0.5)
+pygame.mixer.music.load("Assets/music.ogg")
+pygame.mixer.music.set_volume(0.4)
+
 
 
 draw_level()
@@ -242,6 +253,7 @@ async def main():
             elif state == "intro":
                 if event.type == pygame.KEYDOWN or event.type == pygame.MOUSEBUTTONDOWN:
                     state = "play"
+                    pygame.mixer.music.play(-1)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 dragging =True
                 drag_start = pygame.Vector2(event.pos)
@@ -251,6 +263,7 @@ async def main():
                     ball_vel = (drag_start - pygame.Vector2(event.pos)) * 5
                     if ball_vel.length() > top_speed:
                         ball_vel.scale_to_length(top_speed)
+                    snd_launch.play()
         if dragging: 
             now = pygame.time.get_ticks() / 1000
             mouse_pos = pygame.Vector2(pygame.mouse.get_pos())
@@ -276,6 +289,8 @@ async def main():
         else:
             edge_x =new_x - player_radius
         if is_walls(edge_x,player_y):
+            if abs(ball_vel.x) > 80:
+                snd_bounce.play()
             ball_vel.x *= -0.8
         else:
             player_x = new_x
@@ -287,6 +302,8 @@ async def main():
         if is_walls(player_x, edge_y): 
             if ball_vel.y > 0:
                 ball_vel.x *= 0.98 
+            if abs(ball_vel.y) > 120:
+                snd_bounce.play()
             ball_vel.y *= -0.8
             if abs(ball_vel.y) < 30: 
                 ball_vel.y = 0 
@@ -301,6 +318,7 @@ async def main():
         draw_level()
         if math.hypot(player_x-end_x,player_y-end_y) <= end_radius + player_radius:
             level += 1
+            snd_win.play()
             draw_level()
             level_start()
         screen.blit(frames[frame_num], (player_x - player_radius, player_y - player_radius))
