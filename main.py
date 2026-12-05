@@ -59,7 +59,7 @@ grid_layout = {
    1:[ 
     [4,1,1,1,1,1,1,1,1,1], #1
     [1,1,1,1,1,1,1,1,1,1], #2
-    [1,1,1,9,1,1,1,1,1,1], #3
+    [1,9,1,1,1,1,1,1,1,1], #3
     [1,1,1,1,1,1,1,1,1,1], #4
     [1,2,0,0,0,0,0,0,3,1], #5
     [1,1,1,1,1,1,1,1,1,1], #6
@@ -133,7 +133,7 @@ grid_layout = {
 
 
 dialouge = [
-    "Heya! cant move?", #level 1
+    "Pull back and let go to fling! R = restart", #level 1
     "I guess that works too..", #level 2
     "Woah that was sick!", #and so on
     "Theres a ton of curves..", 
@@ -254,6 +254,9 @@ async def main():
                 if event.type == pygame.KEYDOWN or event.type == pygame.MOUSEBUTTONDOWN:
                     state = "play"
                     pygame.mixer.music.play(-1)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                level_start()
+                ball_vel.update(0, 0)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 dragging =True
                 drag_start = pygame.Vector2(event.pos)
@@ -322,6 +325,10 @@ async def main():
             draw_level()
             level_start()
         screen.blit(frames[frame_num], (player_x - player_radius, player_y - player_radius))
+        if dragging:
+            mouse_pos = pygame.Vector2(pygame.mouse.get_pos())
+            aim_end = pygame.Vector2(player_x, player_y) + (drag_start - mouse_pos)
+            pygame.draw.line(screen, (255, 230, 0), (player_x, player_y), aim_end, 3)
         pygame.display.flip()
 
     
